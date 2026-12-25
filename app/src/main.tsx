@@ -13,6 +13,7 @@ import { MetaPage } from './Meta'
 import { PatchPage } from './Patch'
 import { useRoute } from './router'
 import { type UpdateState, checkUpdate } from './update'
+import { SettingsPage } from './Settings'
 import { TournamentsPage } from './Tournaments'
 
 const NAV = [['meta', 'Мета'], ['heroes', 'Герои'], ['patch', 'Патч'], ['tournaments', 'Турниры'], ['marked', 'Отмечено']] as const
@@ -41,7 +42,7 @@ function Updated() {
     const timer = setInterval(check, 3_600_000)
     return () => { alive = false; clearInterval(timer) }
   }, [index])
-  return <div className="cell state">
+  return <div className={state === 'ready' ? 'cell state ready' : 'cell state'}>
     <small>Данные от {new Date(index.updatedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}{STATE_TEXT[state]}</small>
     {state === 'ready' && <button type="button" className="btn" onClick={() => location.reload()}>Показать новые</button>}
   </div>
@@ -54,10 +55,11 @@ function App() {
   return <>
     <header className="top"><b>Dota Meta</b>
       <nav aria-label="Разделы">{NAV.map(([k, t]) => <a key={k} href={`#/${k}`} aria-current={k === section ? 'page' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d={ICONS[k]} /></svg>{t}</a>)}</nav>
-      <Guard><Suspense><Updated /></Suspense></Guard></header>
+      <Guard><Suspense><Updated /></Suspense></Guard>
+      <a className="gear" href="#/settings" aria-label="Настройки" title="Настройки" aria-current={page === 'settings' ? 'page' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 14.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z" /></svg></a></header>
     <Guard key={`${page}/${a ?? ''}`}><Suspense fallback={<main className="mut">Загружаю данные…</main>}>
       {page === 'heroes' ? <HeroesPage id={id} /> : page === 'patch' ? <PatchPage /> : page === 'tournaments' ? <TournamentsPage id={id} tab={b} />
-        : page === 'match' ? <MatchPage id={id ?? 0} /> : page === 'marked' ? <MarkedPage /> : <MetaPage />}
+        : page === 'match' ? <MatchPage id={id ?? 0} /> : page === 'marked' ? <MarkedPage /> : page === 'settings' ? <SettingsPage /> : <MetaPage />}
     </Suspense></Guard>
   </>
 }
