@@ -1,0 +1,17 @@
+{
+  "name": "dota-meta",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "collect": "node --env-file-if-exists=.env collector/src/main.ts",
+    "check": "tsc -p collector",
+    "verify": "node collector/src/verify.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
