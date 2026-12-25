@@ -1,6 +1,8 @@
 import { use, useState } from 'react'
 import { type Core, type Hero, POS, clock, core, date, dec, guide, immortal, num, pct, plural, proMatches, pubs, teamName } from './data'
-import { AbilityIcon, Choice, type Col, HeroIcon, HeroLink, ItemIcon, Panel, Table } from './ui'
+import { matcher } from './find'
+import { favorites, toggleHero } from './store'
+import { AbilityIcon, Choice, type Col, FavStar, HeroIcon, HeroLink, ItemIcon, Panel, Table } from './ui'
 
 const WIN_BIAS = 'Поздние предметы чаще успевают купить победители, поэтому их винрейт завышен'
 const ATTR: [string, string][] = [['', 'Все'], ['str', 'Сила'], ['agi', 'Ловк.'], ['int', 'Инт.'], ['all', 'Унив.']]
@@ -11,13 +13,15 @@ export function HeroesPage({ id }: { id: number | undefined }) {
   const [attr, setAttr] = useState('')
   const heroes = [...c.heroes.values()]
   const hero = c.heroes.get(id ?? heroes[0]!.id)
-  const list = heroes.filter((h) => h.name.toLowerCase().includes(q.trim().toLowerCase()) && (!attr || h.attr === attr))
+  const fav = favorites.use().heroes, m = matcher(q)
+  // Избранные сверху, внутри групп остаётся алфавит.
+  const list = heroes.filter((h) => m.hit(h.name) && (!attr || h.attr === attr)).sort((a, b) => Number(fav.includes(b.id)) - Number(fav.includes(a.id)))
   return <main>
     <div className={id ? 'heroes open' : 'heroes'}>
       <div className="list">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти героя" aria-label="Найти героя" />
         <select value={attr} onChange={(e) => setAttr(e.target.value)} aria-label="Атрибут">{ATTR.map(([v, t]) => <option key={v} value={v}>{v ? t : 'Все атрибуты'}</option>)}</select>
-        <ul>{list.map((h) => <li key={h.id}><a href={`#/heroes/${h.id}`} aria-current={h === hero ? 'page' : undefined}><HeroIcon hero={h} />{h.name}</a></li>)}
+        <ul>{list.map((h) => <li key={h.id}><a href={`#/heroes/${h.id}`} aria-current={h === hero ? 'page' : undefined}><HeroIcon hero={h} />{h.name}{fav.includes(h.id) && <span className="live" role="img" aria-label="В избранном">★</span>}</a></li>)}
           {!list.length && <li className="empty">Никого не нашлось</li>}</ul>
       </div>
       {hero ? <HeroView key={hero.id} c={c} hero={hero} /> : <p className="empty">Такого героя нет</p>}
@@ -26,6 +30,7 @@ export function HeroesPage({ id }: { id: number | undefined }) {
 }
 
 function HeroView({ c, hero }: { c: Core; hero: Hero }) {
+  const fav = favorites.use().heroes
   const im = use(immortal()), g = use(guide(hero.id)), pro = use(proMatches())
   const [tab, setTab] = useState<'pub' | 'pro'>('pub')
   const mine = (im?.heroes ?? []).filter((r) => r[0] === hero.id)
@@ -37,10 +42,10 @@ function HeroView({ c, hero }: { c: Core; hero: Hero }) {
   const proPos = [1, 2, 3, 4, 5].filter((n) => picks.some((x) => x.p.pos === n))
   const [pp, setPp] = useState(0)
   return <div className="stack view">
-    <a className="back" href="#/heroes">Все герои</a>
+    <a className="up back" href="#/heroes">‹ Все герои</a>
     <div className="row">
       <HeroIcon hero={hero} big />
-      <div style={{ flex: '1 1 200px' }}><h1>{hero.name}</h1>
+      <div style={{ flex: '1 1 200px' }}><div className="cell"><h1>{hero.name}</h1><FavStar on={fav.includes(hero.id)} name={hero.name} toggle={() => toggleHero(hero.id)} /></div>
         <div className="mut">Immortal: винрейт {pct(wins / total)}, пикрейт {pct(total / (im?.matches ?? NaN))}. Про-сцена: {plural(picks.length, 'пик', 'пика', 'пиков')}, побед {pct(picks.filter((x) => x.p.radiant === x.m.radiantWin).length / picks.length, 0)}</div></div>
       <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Паблики'], ['pro', 'Про-матчи']]} />
     </div>

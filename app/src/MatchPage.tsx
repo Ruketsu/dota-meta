@@ -1,5 +1,6 @@
 import { type PointerEvent, use, useEffect, useRef, useState } from 'react'
 import { type Core, type Match, type Player, clock, core, date, num, proMatches, teamName, toSeries } from './data'
+import { teamHref, teamKey } from './teams'
 import { matchMark, setNote, useMarks } from './marks'
 import { AbilityIcon, Choice, type Col, HeroIcon, HeroLink, ItemIcon, Panel, Star, Table } from './ui'
 
@@ -15,16 +16,16 @@ export function MatchPage({ id }: { id: number }) {
   const saved = marks.find((x) => x.key === mark.key)
   return <main>
     <div className="row between">
-      <div><a className="mut" href={`#/tournaments/${m.league.id}/matches`}>{m.league.name}</a><h1>{teamName(s.a)} {s.winsA} : {s.winsB} {teamName(s.b)}</h1></div>
+      <div><a className="up" href={`#/tournaments/${m.league.id}/matches`}>‹ {m.league.name}</a><h1>{teamName(s.a)} {s.winsA} : {s.winsB} {teamName(s.b)}</h1></div>
       <nav className="choice" aria-label="Карты серии">{s.matches.map((x, i) => <button key={x.id} type="button" aria-pressed={x === m} onClick={() => location.replace(`#/match/${x.id}`)}>Карта {i + 1}</button>)}</nav>
     </div>
     <section className="panel">
-      <div className="score"><span><span className="dot r" />{teamName(m.radiant)}</span><b>{m.radiant.score} : {m.dire.score}</b><span><span className="dot d" />{teamName(m.dire)}</span></div>
-      <div className="row between" style={{ padding: '0 10px 8px' }}>
+      <div className="score"><span><span className="dot r" /><a href={teamHref(teamKey(m.radiant))}>{teamName(m.radiant)}</a></span><b>{m.radiant.score} : {m.dire.score}</b><span><span className="dot d" /><a href={teamHref(teamKey(m.dire))}>{teamName(m.dire)}</a></span></div>
+      <div className="row between" style={{ padding: '0 16px 14px' }}>
         <span className="mut">Победа {teamName(m.radiantWin ? m.radiant : m.dire)}, {clock(m.duration)}. Слева силы Света. ID {m.id}, {date(m.start, true)}</span>
-        <span className="cell">{saved ? 'Отмечено' : 'Отметить карту'}<Star mark={mark} /></span>
+        <Star mark={mark} text="Отметить карту" />
       </div>
-      {saved && <div style={{ padding: '0 10px 10px' }}><textarea rows={2} value={saved.note} onChange={(e) => setNote(saved.key, e.target.value)} placeholder="Заметка к карте" aria-label="Заметка к карте" /></div>}
+      {saved && <div style={{ padding: '0 16px 16px' }}><textarea rows={2} value={saved.note} onChange={(e) => setNote(saved.key, e.target.value)} placeholder="Заметка к карте" aria-label="Заметка к карте" /></div>}
     </section>
     <Panel title="Драфт" note="Номер — порядок хода, мелкие серые — баны">
       <div className="draft">{([0, 1] as const).map((team) => <div key={team}><span title={teamName(team ? m.dire : m.radiant)}><span className={team ? 'dot d' : 'dot r'} />{teamName(team ? m.dire : m.radiant)}</span>

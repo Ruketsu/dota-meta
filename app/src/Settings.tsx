@@ -1,7 +1,11 @@
 import { isTauri } from '@tauri-apps/api/core'
+import { open, save } from '@tauri-apps/plugin-dialog'
+import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { use, useState } from 'react'
 import { core } from './data'
 import { type Release, appVersion, findRelease, installRelease } from './release'
+import { mergeMarks, parseMarks, useMarks } from './marks'
+import { favorites, pool } from './store'
 import { Panel } from './ui'
 import { type UpdateState, checkUpdate } from './update'
 
@@ -49,8 +53,45 @@ export function SettingsPage() {
         {release?.notes && <details><summary>Что нового в {release.version}</summary><div className="changes">{release.notes.replace(/\*\*|`|\r/g, '').split('\n').filter((l) => l.trim())
           .map((l, i) => (l.startsWith('#') ? <h3 key={i}>{l.replace(/^#+\s*/, '')}</h3> : <p key={i}>{l.replace(/^- /, '• ')}</p>))}</div></details>}
         {!busy && data && data !== 'checking' && <div role="status" className="row between"><span>{DATA[data]}</span>
-          {data === 'ready' && <button type="button" className="btn" onClick={() => location.reload()}>Показать новые</button>}</div>}
+          {data === 'ready' && <button type="button" className="btn" onClick={() => location.reload()}>Обновить данные</button>}</div>}
       </div>
     </Panel>
+    {isTauri() && <Backup />}
   </main>
+}
+
+/** Отметки, избранное и пул одним файлом: перенести на другое устройство или сохранить перед переустановкой. */
+function Backup() {
+  const marks = useMarks()
+  const [message, setMessage] = useState('')
+  const filters = [{ name: 'Данные Dota Meta', extensions: ['json'] }]
+  const run = (f: () => Promise<string | null>) => async () => {
+    try { const t = await f(); if (t) setMessage(t) } catch (e) { setMessage(`Не получилось: ${text(e)}`) }
+  }
+  const toFile = run(async () => {
+    const path = await save({ defaultPath: 'dota-meta-moi-dannye.json', filters })
+    if (!path) return null
+    await writeTextFile(path, JSON.stringify({ marks, favorites: favorites.get(), pool: pool.get() }, null, 1))
+    return 'Сохранено'
+  })
+  const fromFile = run(async () => {
+    const path = await open({ multiple: false, filters })
+    if (!path) return null
+    const raw = JSON.parse(await readTextFile(path))
+    // Файл из прежних версий: только список отметок.
+    if (Array.isArray(raw)) { mergeMarks(parseMarks(JSON.stringify(raw))); return 'Отметки загружены' }
+    if (!raw?.marks || !raw.favorites || !raw.pool) throw new Error('это не файл с данными Dota Meta')
+    // Сначала проверяем всё, потом пишем: плохой файл не должен применяться наполовину.
+    const got = { marks: parseMarks(JSON.stringify(raw.marks)), fav: favorites.parse(raw.favorites), pool: pool.parse(raw.pool) }
+    const now = favorites.get()
+    mergeMarks(got.marks)
+    favorites.set({ heroes: [...new Set([...now.heroes, ...got.fav.heroes])], teams: [...new Set([...now.teams, ...got.fav.teams])] })
+    if (got.pool.some((m) => m.name || m.heroes.length)) pool.set(got.pool)
+    return 'Загружено'
+  })
+  return <Panel title="Мои данные"><div className="settings">
+    <div className="mut">Отметки, избранное и пул героев одним файлом. При загрузке отметки и избранное добавятся к вашим, а пул заменится.</div>
+    <div className="row"><button type="button" className="btn" onClick={toFile}>Сохранить в файл</button><button type="button" className="btn" onClick={fromFile}>Загрузить из файла</button></div>
+    {message && <div role="status">{message}</div>}
+  </div></Panel>
 }

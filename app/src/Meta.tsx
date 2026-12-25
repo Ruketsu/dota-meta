@@ -1,6 +1,7 @@
 import { use, useState } from 'react'
 import { type Core, type Match, POS, core, date, immortal, num, pct, plural, proMatches, pubs, teamName, toSeries } from './data'
 import { seriesMark } from './marks'
+import { favorites } from './store'
 import { Bar, Choice, type Col, HeroLink, Panel, Star, Table } from './ui'
 
 const POSITIONS = POS.map((p, i) => [i, p] as [number, string])
@@ -12,8 +13,8 @@ export function MetaPage() {
   const [pos, setPos] = useState(0)
   return <main>
     <div className="row between">
-      <h1>Мета {c.index.patch.name}</h1>
-      <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Immortal'], ['pro', 'Про-матчи']]} />
+      <div className="row lead"><h1>Мета {c.index.patch.name}</h1>
+        <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Immortal'], ['pro', 'Про-матчи']]} /></div>
       <Choice label="Позиция" value={pos} onChange={setPos} options={POSITIONS} />
     </div>
     {tab === 'pub' ? <PubMeta c={c} pos={pos} /> : <ProTab c={c} pos={pos} />}
@@ -22,7 +23,8 @@ export function MetaPage() {
 
 function PubMeta({ c, pos }: { c: Core; pos: number }) {
   const im = use(immortal()), pub = use(pubs())
-  const [rare, setRare] = useState(false)
+  const [rare, setRare] = useState(false), [liked, setLiked] = useState(false)
+  const fav = favorites.use().heroes, onlyFav = liked && fav.length > 0
   if (!im) return <p className="empty">Данных Immortal по этому патчу пока нет. Они появляются через сутки после выхода патча.</p>
   const rows: Row[] = [...Map.groupBy(im.heroes, (r) => r[0])].flatMap(([id, list]) => {
     const own = pos ? list.filter((r) => r[1] === pos) : list
@@ -31,7 +33,7 @@ function PubMeta({ c, pos }: { c: Core; pos: number }) {
   })
   // Порог 0,5% матчей: ниже винрейт прыгает случайно.
   const min = im.matches * 0.005
-  const shown = rare ? rows : rows.filter((r) => r.games >= min)
+  const shown = onlyFav ? rows.filter((r) => fav.includes(r.id)) : rare ? rows : rows.filter((r) => r.games >= min)
   const cols: Col<Row>[] = [
     { title: 'Герой', left: true, cell: (r) => <HeroLink hero={c.heroes.get(r.id)} />, sort: (r) => c.heroes.get(r.id)?.name ?? '' },
     { title: 'Винрейт', cell: (r) => <Bar value={r.wins / r.games} text={pct(r.wins / r.games)} />, sort: (r) => r.wins / r.games },
@@ -55,7 +57,7 @@ function PubMeta({ c, pos }: { c: Core; pos: number }) {
   ]
   return <div className="cols">
     <Panel title={`Immortal, ${POS[pos]!.toLowerCase()}`} note={`${plural(im.matches, 'матч', 'матча', 'матчей')}, ${date(im.from)} – ${date(im.to - 86400)}. Источник: STRATZ`}
-      side={<label className="cell"><input type="checkbox" checked={rare} onChange={(e) => setRare(e.target.checked)} style={{ minHeight: 0 }} />Показать редких</label>}>
+      side={<div className="row">{fav.length > 0 && <label className="cell"><input type="checkbox" checked={liked} onChange={(e) => setLiked(e.target.checked)} style={{ minHeight: 0 }} />Избранные</label>}<label className="cell"><input type="checkbox" checked={rare} onChange={(e) => setRare(e.target.checked)} style={{ minHeight: 0 }} />Показать редких</label></div>}>
       <Table cols={cols} rows={shown} rowKey={(r) => r.id} sort={1} limit={25} />
     </Panel>
     <div className="stack">

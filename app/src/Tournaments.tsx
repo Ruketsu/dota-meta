@@ -3,6 +3,7 @@ import { type Core, type Match, POS, clock, core, num, pct, plural, proMatches, 
 import { Brackets, Calendar, span } from './Schedule'
 import { ProMeta, SeriesTable } from './Meta'
 import { go } from './router'
+import { teamHref, teamKey } from './teams'
 import { Choice, type Col, HeroIcon, Panel, Table } from './ui'
 
 const TABS = [['bracket', 'Группы и сетка'], ['meta', 'Мета'], ['matches', 'Матчи'], ['teams', 'Команды'], ['players', 'Игроки']] as [string, string][]
@@ -12,17 +13,17 @@ export function TournamentsPage({ id, tab }: { id: number | undefined; tab: stri
   const league = c.index.leagues.find((l) => l.id === id)
   const [pos, setPos] = useState(0)
   const now = TABS.some(([t]) => t === tab) ? tab! : 'bracket'
-  const pick = <Choice label="Турнир" value={league?.id ?? 0} onChange={(v) => go(v ? `/tournaments/${v}/${now}` : '/tournaments')} options={[[0, 'Расписание'], ...c.index.leagues.map((l) => [l.id, l.name] as [number, string])]} />
-  if (!league) return <main><h1>Турниры</h1>{pick}<Calendar leagues={c.index.leagues} plan={plan} matches={all} /></main>
+  if (!league) return <main><h1>Турниры</h1><Calendar leagues={c.index.leagues} plan={plan} matches={all} /></main>
   const matches = all.filter((m) => m.league.id === league.id)
   const info = plan.find((s) => s.id === league.id)
   const view = matches.length ? now : 'bracket'
   return <main>
+    <div className="row between"><a className="up" href="#/tournaments">‹ Все турниры</a>
+      <select value={league.id} onChange={(e) => go(`/tournaments/${e.target.value}/${now}`)} aria-label="Перейти к другому турниру">{c.index.leagues.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
     <div className="row between">
       <h1>{league.name}</h1>
       {matches.length > 0 && <Choice label="Раздел турнира" value={view} onChange={(t) => go(`/tournaments/${league.id}/${t}`)} options={TABS} />}
     </div>
-    {pick}
     <div className="mut">Тир {league.tier}{info && <>, {span(info)}{info.prize > 0 && `, призовые $${num(info.prize)}`}</>}. {matches.length ? <>С выхода {c.index.base.name} сыграно: {plural(matches.length, 'карта', 'карты', 'карт')}, в среднем {clock(matches.reduce((s, m) => s + m.duration, 0) / matches.length)}</> : 'Матчей пока нет'}</div>
     {view === 'bracket' && <Brackets info={info} matches={matches} />}
     {view === 'meta' && <><Choice label="Позиция" value={pos} onChange={setPos} options={POS.map((p, i) => [i, p])} />
@@ -50,7 +51,7 @@ function Teams({ c, matches }: { c: Core; matches: Match[] }) {
   }))
   type R = (typeof rows)[number]
   const cols: Col<R>[] = [
-    { title: 'Команда', left: true, cell: (r) => <strong>{r.name}</strong>, sort: (r) => r.name },
+    { title: 'Команда', left: true, cell: (r) => <a href={teamHref(r.key)}><strong>{r.name}</strong></a>, sort: (r) => r.name },
     { title: 'Карты', cell: (r) => r.n, sort: (r) => r.n }, { title: 'Победы', cell: (r) => r.w, sort: (r) => r.w },
     { title: 'Винрейт', cell: (r) => pct(r.w / r.n, 0), sort: (r) => r.w / r.n },
     { title: 'Ср. длительность', cell: (r) => clock(r.time), sort: (r) => r.time }, { title: 'Убийств за карту', cell: (r) => Math.round(r.kills), sort: (r) => r.kills },
@@ -66,7 +67,7 @@ function Players({ c, matches }: { c: Core; matches: Match[] }) {
     const avg = (f: (x: (typeof g)[number]) => number) => g.reduce((s, x) => s + f(x), 0) / g.length
     const last = g[0]!
     return {
-      id, name: g.find((x) => x.p.name)?.p.name ?? `ID ${id}`, team: teamName(last.p.radiant ? last.m.radiant : last.m.dire), n: g.length,
+      id, name: g.find((x) => x.p.name)?.p.name ?? `ID ${id}`, team: teamName(last.p.radiant ? last.m.radiant : last.m.dire), teamKey: teamKey(last.p.radiant ? last.m.radiant : last.m.dire), n: g.length,
       pos: count(g.flatMap((x) => x.p.pos ?? []))[0]?.[0] ?? 0, wr: avg((x) => Number(x.p.radiant === x.m.radiantWin)),
       k: avg((x) => x.p.kda[0]), d: avg((x) => x.p.kda[1]), a: avg((x) => x.p.kda[2]), gpm: avg((x) => x.p.gpm), xpm: avg((x) => x.p.xpm), dmg: avg((x) => x.p.damage), heroes: g.map((x) => x.p.hero),
     }
@@ -74,7 +75,7 @@ function Players({ c, matches }: { c: Core; matches: Match[] }) {
   type R = (typeof rows)[number]
   const one = (x: number) => x.toFixed(1).replace('.', ',')
   const cols: Col<R>[] = [
-    { title: 'Игрок', left: true, cell: (r) => <strong>{r.name}</strong>, sort: (r) => r.name.toLowerCase() }, { title: 'Команда', left: true, cell: (r) => r.team, sort: (r) => r.team },
+    { title: 'Игрок', left: true, cell: (r) => <strong>{r.name}</strong>, sort: (r) => r.name.toLowerCase() }, { title: 'Команда', left: true, cell: (r) => <a href={teamHref(r.teamKey)}>{r.team}</a>, sort: (r) => r.team },
     { title: 'Поз.', cell: (r) => r.pos || '–', sort: (r) => r.pos }, { title: 'Карты', cell: (r) => r.n, sort: (r) => r.n }, { title: 'Винрейт', cell: (r) => pct(r.wr, 0), sort: (r) => r.wr },
     { title: 'Убийства', cell: (r) => one(r.k), sort: (r) => r.k }, { title: 'Смерти', cell: (r) => one(r.d), sort: (r) => r.d }, { title: 'Помощь', cell: (r) => one(r.a), sort: (r) => r.a },
     { title: 'GPM', cell: (r) => num(r.gpm), sort: (r) => r.gpm }, { title: 'XPM', cell: (r) => num(r.xpm), sort: (r) => r.xpm }, { title: 'Урон', cell: (r) => num(r.dmg), sort: (r) => r.dmg },

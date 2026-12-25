@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Core, Hero } from './data'
+import { matcher } from './find'
 import { type Mark, toggleMark, useMarks } from './marks'
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react'
@@ -82,9 +83,27 @@ export const Bar = ({ value, text }: { value: number; text: string }) => (
   <span className="wr"><span className="bar" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(1, (value - 0.4) / 0.2)) * 100}%` }} /></span><strong>{text}</strong></span>
 )
 
-export function Star({ mark }: { mark: Omit<Mark, 'note' | 'at'> }) {
+export function Star({ mark, text }: { mark: Omit<Mark, 'note' | 'at'>; text?: string }) {
   const on = useMarks().some((m) => m.key === mark.key)
-  return <button type="button" className="star" aria-pressed={on} aria-label={on ? 'Убрать отметку' : 'Отметить как интересный'} title={on ? 'Убрать отметку' : 'Отметить'} onClick={() => toggleMark(mark)}>
+  return <button type="button" className={text ? 'star btn' : 'star'} aria-pressed={on} aria-label={on ? 'Убрать отметку' : 'Отметить как интересный'} title={on ? 'Убрать отметку' : 'Отметить'} onClick={() => toggleMark(mark)}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z" /></svg>{text && (on ? 'Отмечено' : text)}
+  </button>
+}
+
+export const FavStar = ({ on, name, toggle }: { on: boolean; name: string; toggle: () => void }) => (
+  <button type="button" className="star" aria-pressed={on} aria-label={on ? `Убрать из избранного: ${name}` : `В избранное: ${name}`} title={on ? 'Убрать из избранного' : 'В избранное'} onClick={toggle}>
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z" /></svg>
   </button>
+)
+
+/** Сетка всех героев с поиском. lock — занятых выбрать нельзя, иначе повторное нажатие их убирает. */
+export function HeroPicker({ c, used, onPick, lock = false, search }: { c: Core; used: number[]; onPick: (id: number) => void; lock?: boolean; search?: string }) {
+  const [q, setQ] = useState('')
+  const m = matcher(search ?? q), list = [...c.heroes.values()].filter((h) => m.hit(h.name))
+  const free = list.filter((h) => !used.includes(h.id))
+  return <form className="stack" onSubmit={(e) => { e.preventDefault(); if (q.trim() && free[0]) { onPick(free[0].id); setQ('') } }}>
+    {search === undefined && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти героя, Enter — выбрать" aria-label="Найти героя" />}
+    <div className="picker">{list.map((h) => <button key={h.id} type="button" title={h.name} aria-label={h.name} disabled={lock && used.includes(h.id)} aria-pressed={lock ? undefined : used.includes(h.id)} onClick={() => { onPick(h.id); setQ('') }}><HeroIcon hero={h} /></button>)}</div>
+    {!list.length && <span className="mut">Такого героя нет</span>}
+  </form>
 }
