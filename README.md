@@ -29,7 +29,7 @@ npx tauri build     # собрать установщик для Windows
 npx tauri android build --apk --split-per-abi --target aarch64   # собрать APK
 ```
 
-Для APK нужны ещё JDK 21, Android SDK и NDK (переменные `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`). APK подписывается отладочным ключом того компьютера, где собран.
+Для APK нужны ещё JDK 21, Android SDK и NDK (переменные `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`). APK подписывается отладочным ключом того компьютера, где собран. Сборки для публикации делает `build-release.sh`: он убирает из программ пути этого компьютера.
 
 ## Источники
 
