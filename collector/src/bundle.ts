@@ -6,7 +6,7 @@ export const SCHEMA = 1
 /** Один файл на все данные: приложение скачивает его целиком, поэтому части разных сборов не смешиваются. */
 export async function writeBundle(index: { leagues: { id: number; matches: number }[]; immortal: unknown }) {
   const heroes = (await readJson<{ id: number }[]>(dataPath('heroes.json')))!
-  const paths = ['heroes.json', 'items.json', 'abilities.json', 'pubs.json', 'patch.json',
+  const paths = ['heroes.json', 'items.json', 'abilities.json', 'pubs.json', 'patch.json', 'schedule.json',
     ...(index.immortal ? ['immortal.json'] : []),
     ...index.leagues.filter((l) => l.matches).map((l) => `pro/${l.id}.json`), ...heroes.map((h) => `heroes/${h.id}.json`)]
   const files: Record<string, unknown> = { 'index.json': index }

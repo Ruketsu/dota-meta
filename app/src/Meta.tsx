@@ -36,7 +36,7 @@ function PubMeta({ c, pos }: { c: Core; pos: number }) {
     { title: 'Герой', left: true, cell: (r) => <HeroLink hero={c.heroes.get(r.id)} />, sort: (r) => c.heroes.get(r.id)?.name ?? '' },
     { title: 'Винрейт', cell: (r) => <Bar value={r.wins / r.games} text={pct(r.wins / r.games)} />, sort: (r) => r.wins / r.games },
     { title: 'Пикрейт', hint: 'Доля матчей, где героя взяли', cell: (r) => pct(r.games / im.matches), sort: (r) => r.games },
-    { title: 'Матчи', cell: (r) => num(r.games), sort: (r) => r.games },
+    { title: 'Матчи', wide: true, cell: (r) => num(r.games), sort: (r) => r.games },
     ...(pos ? [] : [{ title: 'Чаще всего', cell: (r: Row) => POS[r.main], sort: (r: Row) => -r.main }]),
   ]
   const wr = new Map(pub.heroes.map(([id, p, w]) => [id, w / p]))
@@ -51,7 +51,7 @@ function PubMeta({ c, pos }: { c: Core; pos: number }) {
     { title: second, left: true, cell: (r) => <HeroLink hero={c.heroes.get(r.b)} /> },
     { title: 'Винрейт', cell: (r) => pct(r.wr), sort: (r) => r.wr },
     { title: 'Эффект', hint: 'Сверх ожидаемого по винрейтам двух героев', cell: (r) => '+' + pct(r.gain), sort: (r) => r.gain },
-    { title: 'Матчи', cell: (r) => num(r.p), sort: (r) => r.p },
+    { title: 'Матчи', wide: true, cell: (r) => num(r.p), sort: (r) => r.p },
   ]
   return <div className="cols">
     <Panel title={`Immortal, ${POS[pos]!.toLowerCase()}`} note={`${plural(im.matches, 'матч', 'матча', 'матчей')}, ${date(im.from)} – ${date(im.to - 86400)}. Источник: STRATZ`}
@@ -99,7 +99,7 @@ export function ProMeta({ c, matches, pos, note }: { c: Core; matches: Match[]; 
     { title: 'Герой', left: true, cell: (r) => <HeroLink hero={c.heroes.get(r.id)} />, sort: (r) => c.heroes.get(r.id)?.name ?? '' },
     { title: 'Пики', cell: (r) => r.picks, sort: (r) => r.picks },
     ...(pos ? [] : [
-      { title: 'Баны', cell: (r: R) => r.bans, sort: (r: R) => r.bans },
+      { title: 'Баны', wide: true, cell: (r: R) => r.bans, sort: (r: R) => r.bans },
       { title: 'Участие', hint: 'Доля карт, где героя взяли или забанили', cell: (r: R) => pct((r.picks + r.bans) / matches.length, 0), sort: (r: R) => r.picks + r.bans },
     ]),
     { title: 'Винрейт', cell: (r) => (r.picks ? <Bar value={r.wins / r.picks} text={pct(r.wins / r.picks, 0)} /> : '–'), sort: (r) => (r.picks ? r.wins / r.picks : -1) },
@@ -121,5 +121,5 @@ export function SeriesTable({ title, matches, limit }: { title: string; matches:
     { title: 'Команда', left: true, cell: (r) => <a href={link(r)} style={{ fontWeight: r.winsB > r.winsA ? 600 : 400 }}>{teamName(r.b)}</a> },
     { title: 'Дата', cell: (r) => date(r.start), sort: (r) => r.start },
   ]
-  return <Panel title={title} note="Нажмите на серию, чтобы открыть разбор"><Table cols={cols} rows={rows} rowKey={(r) => r.key} limit={limit} /></Panel>
+  return <Panel title={title} note="Нажмите на серию, чтобы открыть разбор"><div className="wrap"><Table cols={cols} rows={rows} rowKey={(r) => r.key} limit={limit} /></div></Panel>
 }

@@ -42,7 +42,7 @@ export function MatchPage({ id }: { id: number }) {
 function Side({ c, m, radiant, tab }: { c: Core; m: Match; radiant: boolean; tab: string }) {
   const rows = m.players.filter((p) => p.radiant === radiant).sort((a, b) => (a.pos ?? 9) - (b.pos ?? 9))
   const who: Col<Player>[] = [
-    { title: 'Поз.', left: true, width: '44px', cell: (p) => p.pos ?? '–' },
+    { title: 'Поз.', left: true, wide: true, width: '44px', cell: (p) => p.pos ?? '–' },
     { title: 'Герой', left: true, width: '190px', cell: (p) => <HeroLink hero={c.heroes.get(p.hero)} /> },
     { title: 'Игрок', left: true, width: '130px', cell: (p) => p.name ?? 'Без имени' },
   ]

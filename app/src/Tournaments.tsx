@@ -1,33 +1,35 @@
 import { use, useState } from 'react'
-import { type Core, type Match, POS, clock, core, date, num, pct, plural, proMatches, teamName, toSeries } from './data'
+import { type Core, type Match, POS, clock, core, num, pct, plural, proMatches, schedule, teamName, toSeries } from './data'
+import { Brackets, Calendar, span } from './Schedule'
 import { ProMeta, SeriesTable } from './Meta'
 import { go } from './router'
 import { Choice, type Col, HeroIcon, Panel, Table } from './ui'
 
-const TABS = [['meta', 'Мета'], ['matches', 'Матчи'], ['teams', 'Команды'], ['players', 'Игроки']] as [string, string][]
+const TABS = [['bracket', 'Группы и сетка'], ['meta', 'Мета'], ['matches', 'Матчи'], ['teams', 'Команды'], ['players', 'Игроки']] as [string, string][]
 
 export function TournamentsPage({ id, tab }: { id: number | undefined; tab: string | undefined }) {
-  const c = use(core()), all = use(proMatches())
-  const active = c.index.leagues.filter((l) => l.matches)
-  const waiting = c.index.leagues.filter((l) => !l.matches)
-  const league = active.find((l) => l.id === id) ?? active[0]
+  const c = use(core()), all = use(proMatches()), plan = use(schedule())
+  const league = c.index.leagues.find((l) => l.id === id)
   const [pos, setPos] = useState(0)
-  if (!league) return <main><h1>Турниры</h1><p className="empty">В этом патче ещё нет сыгранных матчей</p></main>
+  const now = TABS.some(([t]) => t === tab) ? tab! : 'bracket'
+  const pick = <Choice label="Турнир" value={league?.id ?? 0} onChange={(v) => go(v ? `/tournaments/${v}/${now}` : '/tournaments')} options={[[0, 'Расписание'], ...c.index.leagues.map((l) => [l.id, l.name] as [number, string])]} />
+  if (!league) return <main><h1>Турниры</h1>{pick}<Calendar leagues={c.index.leagues} plan={plan} matches={all} /></main>
   const matches = all.filter((m) => m.league.id === league.id)
-  const now = TABS.some(([t]) => t === tab) ? tab! : 'meta'
+  const info = plan.find((s) => s.id === league.id)
+  const view = matches.length ? now : 'bracket'
   return <main>
     <div className="row between">
       <h1>{league.name}</h1>
-      <Choice label="Раздел турнира" value={now} onChange={(t) => go(`/tournaments/${league.id}/${t}`)} options={TABS} />
+      {matches.length > 0 && <Choice label="Раздел турнира" value={view} onChange={(t) => go(`/tournaments/${league.id}/${t}`)} options={TABS} />}
     </div>
-    <div className="row"><Choice label="Турнир" value={league.id} onChange={(v) => go(`/tournaments/${v}/${now}`)} options={active.map((l) => [l.id, `${l.name}, тир ${l.tier}`])} /></div>
-    <div className="mut">{plural(matches.length, 'карта', 'карты', 'карт')}, {date(matches.at(-1)!.start)} – {date(matches[0]!.start)}, средняя длительность {clock(matches.reduce((s, m) => s + m.duration, 0) / matches.length)}
-      {waiting.length > 0 && <>. Матчей пока нет: {waiting.map((l) => l.name).join(', ')}</>}</div>
-    {now === 'meta' && <><Choice label="Позиция" value={pos} onChange={setPos} options={POS.map((p, i) => [i, p])} />
+    {pick}
+    <div className="mut">Тир {league.tier}{info && <>, {span(info)}{info.prize > 0 && `, призовые $${num(info.prize)}`}</>}. {matches.length ? <>С выхода {c.index.base.name} сыграно: {plural(matches.length, 'карта', 'карты', 'карт')}, в среднем {clock(matches.reduce((s, m) => s + m.duration, 0) / matches.length)}</> : 'Матчей пока нет'}</div>
+    {view === 'bracket' && <Brackets info={info} matches={matches} />}
+    {view === 'meta' && <><Choice label="Позиция" value={pos} onChange={setPos} options={POS.map((p, i) => [i, p])} />
       <ProMeta c={c} matches={matches} pos={pos} note={plural(matches.length, 'карта', 'карты', 'карт')} /></>}
-    {now === 'matches' && <SeriesTable key={league.id} title={plural(toSeries(matches).length, 'серия', 'серии', 'серий')} matches={matches} limit={60} />}
-    {now === 'teams' && <Teams c={c} matches={matches} />}
-    {now === 'players' && <Players c={c} matches={matches} />}
+    {view === 'matches' && <SeriesTable key={league.id} title={plural(toSeries(matches).length, 'серия', 'серии', 'серий')} matches={matches} limit={60} />}
+    {view === 'teams' && <Teams c={c} matches={matches} />}
+    {view === 'players' && <Players c={c} matches={matches} />}
   </main>
 }
 

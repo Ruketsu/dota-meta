@@ -1,8 +1,9 @@
+import type { Schedule } from './schedule.ts'
 import { dataPath, readJson } from './io.ts'
 
 /** Сверяет собранные файлы между собой. Сеть не нужна. */
 type Match = { id: string; parsed: boolean; radiantWin: boolean; draft: number[][]; gold: number[]
-  radiant: { name: string | null }; dire: { name: string | null }
+  radiant: { id: number | null; name: string | null }; dire: { id: number | null; name: string | null }
   players: { account: number | null; name: string | null; radiant: boolean; hero: number; pos: number | null; buys: unknown[]; skills: number[] }[] }
 const index = (await readJson<any>(dataPath('index.json')))!
 const heroes = (await readJson<{ id: number; name: string }[]>(dataPath('heroes.json')))!
@@ -67,6 +68,21 @@ const steady = [...byPlayer.values()].filter((g) => g.length >= 15).map((g) => {
   const top = Math.max(...c)
   return { who: g[0]!.name ?? String(g[0]!.account), pos: c.indexOf(top) + 1, share: top / g.length, games: g.length }
 }).sort((a, b) => a.share - b.share)
+const known = new Map(all.map((m) => [Number(m.id), m]))
+for (const s of (await readJson<Schedule[]>(dataPath('schedule.json')))!) {
+  const nodes = [...s.stages.flatMap((g) => g.nodes), ...s.brackets.flatMap((b) => b.nodes)]
+  const nameless = nodes.flatMap((n) => [n.a, n.b]).filter((id) => id && !s.teams[id])
+  const even = s.stages.every((g) => g.rows.reduce((x, r) => x + r[1] - r[3], 0) === 0)
+  // Счёт серии из сетки сравниваем с победами в собранных картах.
+  const full = nodes.filter((n) => n.state === 'done' && n.matches.length >= n.sa + n.sb && n.matches.length && n.matches.every((id) => known.has(id)))
+  const wrong = full.filter((n) => {
+    const wins = (team: number) => n.matches.filter((id) => { const m = known.get(id)!; return (m.radiantWin ? m.radiant : m.dire).id === team }).length
+    return wins(n.a) !== n.sa || wins(n.b) !== n.sb
+  })
+  const finals = s.brackets.every((b) => b.nodes.filter((n) => n.side === 'final').length >= 1)
+  check(s.start < s.end && even && finals && !nameless.length, `расписание ${s.id}: серий ${nodes.length}, сверено с картами ${full.length}, расхождений ${wrong.length}`)
+  for (const n of wrong) console.log(`     расходится: ${s.teams[n.a]} ${n.sa}:${n.sb} ${s.teams[n.b]}, карты ${n.matches.join(', ')}`)
+}
 if (steady.length) console.log(`Стабильность позиций: в среднем ${(100 * steady.reduce((s, x) => s + x.share, 0) / steady.length).toFixed(0)}% игр на основной, игроков ${steady.length}`)
 console.log('Самые нестабильные:', steady.slice(0, 8).map((x) => `${x.who} поз.${x.pos} ${(x.share * 100).toFixed(0)}%`).join(', '))
 console.log(bad ? `Сбоев: ${bad}` : 'Все проверки пройдены')

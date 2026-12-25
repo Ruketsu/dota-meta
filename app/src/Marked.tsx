@@ -33,7 +33,7 @@ export function MarkedPage() {
   return <main>
     <div className="row between">
       <h1>Отмечено</h1>
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по командам и заметкам" aria-label="Поиск по командам и заметкам" style={{ flex: '0 1 300px' }} />
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по командам и заметкам" aria-label="Поиск по командам и заметкам" style={{ flex: '1 1 240px', maxWidth: 360 }} />
       {isTauri() && <div className="choice"><button type="button" onClick={toFile} disabled={!marks.length}>Сохранить в файл</button><button type="button" onClick={fromFile}>Загрузить из файла</button></div>}
     </div>
     {message && <div role="status" className="mut">{message}</div>}

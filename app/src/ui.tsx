@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Core, Hero } from './data'
 import { type Mark, toggleMark, useMarks } from './marks'
 
@@ -24,7 +24,7 @@ export function AbilityIcon({ core, id, label = false }: { core: Core; id: numbe
   return <Img key={id} className="item" src={`${CDN}/abilities/${a.key}.png`} alt={label ? name : ''} text={initials(name)} />
 }
 export const HeroLink = ({ hero }: { hero: Hero | undefined }) =>
-  hero ? <a className="cell" href={`#/heroes/${hero.id}`}><HeroIcon hero={hero} />{hero.name}</a> : <>Неизвестный герой</>
+  hero ? <a className="cell" href={`#/heroes/${hero.id}`}><HeroIcon hero={hero} /><span>{hero.name}</span></a> : <>Неизвестный герой</>
 
 export const Panel = ({ title, note, side, children }: { title: string; note?: string; side?: ReactNode; children: ReactNode }) => (
   <section className="panel">
@@ -35,12 +35,18 @@ export const Panel = ({ title, note, side, children }: { title: string; note?: s
 )
 
 export function Choice<T extends string | number>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (v: T) => void }) {
-  return <div className="choice" role="group" aria-label={label}>
+  const box = useRef<HTMLDivElement>(null)
+  // На телефоне кнопки идут одной строкой: показываем выбранную, даже если она за краем.
+  useEffect(() => {
+    const el = box.current, on = el?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (el && on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - on.offsetWidth) / 2
+  }, [value])
+  return <div ref={box} className="choice" role="group" aria-label={label}>
     {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
   </div>
 }
 
-export interface Col<R> { title: string; hint?: string; cell: (r: R) => ReactNode; sort?: (r: R) => number | string; left?: boolean; width?: string }
+export interface Col<R> { title: string; hint?: string; cell: (r: R) => ReactNode; sort?: (r: R) => number | string; left?: boolean; width?: string; wide?: boolean }
 export function Table<R>({ cols, rows, rowKey, sort, limit, empty = 'Нет данных' }: {
   cols: Col<R>[]; rows: R[]; rowKey: (r: R) => string | number; sort?: number; limit?: number; empty?: string
 }) {
@@ -53,16 +59,19 @@ export function Table<R>({ cols, rows, rowKey, sort, limit, empty = 'Нет да
     return (typeof x === 'string' ? x.localeCompare(String(y)) : x - Number(y)) * (order.desc ? -1 : 1)
   })
   if (!rows.length) return <p className="empty">{empty}</p>
+  // На телефоне название строки остаётся на месте, когда таблицу прокручивают вбок.
+  const pin = cols.findIndex((c) => c.left && c.title && !c.wide)
+  const cls = (c: Col<R>, i: number) => [c.left && 'left', c.wide && 'wide', i === pin && 'pin'].filter(Boolean).join(' ')
   const shown = limit && !all ? list.slice(0, limit) : list
   return <>
     <table>
       <thead><tr>{cols.map((c, i) => {
         const on = order?.col === i
-        return <th key={i} scope="col" className={c.left ? 'left' : ''} style={{ width: c.width }} title={c.hint} aria-sort={on ? (order.desc ? 'descending' : 'ascending') : undefined}>
+        return <th key={i} scope="col" className={cls(c, i)} style={{ width: c.width }} title={c.hint} aria-sort={on ? (order.desc ? 'descending' : 'ascending') : undefined}>
           {c.sort ? <button type="button" onClick={() => setOrder({ col: i, desc: on ? !order.desc : typeof c.sort!(rows[0]!) !== 'string' })}>{c.title}{on ? (order.desc ? ' ↓' : ' ↑') : ''}</button> : c.title}
         </th>
       })}</tr></thead>
-      <tbody>{shown.map((r) => <tr key={rowKey(r)}>{cols.map((c, i) => <td key={i} className={c.left ? 'left' : ''}>{c.cell(r)}</td>)}</tr>)}</tbody>
+      <tbody>{shown.map((r) => <tr key={rowKey(r)}>{cols.map((c, i) => <td key={i} className={cls(c, i)}>{c.cell(r)}</td>)}</tr>)}</tbody>
     </table>
     {limit && list.length > limit && <button type="button" className="more" onClick={() => setAll(!all)}>{all ? 'Свернуть' : `Показать все: ${list.length}`}</button>}
   </>

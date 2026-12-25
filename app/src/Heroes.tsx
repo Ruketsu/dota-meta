@@ -13,7 +13,7 @@ export function HeroesPage({ id }: { id: number | undefined }) {
   const hero = c.heroes.get(id ?? heroes[0]!.id)
   const list = heroes.filter((h) => h.name.toLowerCase().includes(q.trim().toLowerCase()) && (!attr || h.attr === attr))
   return <main>
-    <div className="heroes">
+    <div className={id ? 'heroes open' : 'heroes'}>
       <div className="list">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти героя" aria-label="Найти героя" />
         <select value={attr} onChange={(e) => setAttr(e.target.value)} aria-label="Атрибут">{ATTR.map(([v, t]) => <option key={v} value={v}>{v ? t : 'Все атрибуты'}</option>)}</select>
@@ -36,10 +36,11 @@ function HeroView({ c, hero }: { c: Core; hero: Hero }) {
   const picks = pro.flatMap((m) => m.players.filter((p) => p.hero === hero.id).map((p) => ({ m, p })))
   const proPos = [1, 2, 3, 4, 5].filter((n) => picks.some((x) => x.p.pos === n))
   const [pp, setPp] = useState(0)
-  return <div className="stack">
+  return <div className="stack view">
+    <a className="back" href="#/heroes">Все герои</a>
     <div className="row">
       <HeroIcon hero={hero} big />
-      <div style={{ flex: 1 }}><h1>{hero.name}</h1>
+      <div style={{ flex: '1 1 200px' }}><h1>{hero.name}</h1>
         <div className="mut">Immortal: винрейт {pct(wins / total)}, пикрейт {pct(total / (im?.matches ?? NaN))}. Про-сцена: {plural(picks.length, 'пик', 'пика', 'пиков')}, побед {pct(picks.filter((x) => x.p.radiant === x.m.radiantWin).length / picks.length, 0)}</div></div>
       <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Паблики'], ['pro', 'Про-матчи']]} />
     </div>

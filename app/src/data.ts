@@ -41,6 +41,11 @@ export interface PatchNotes {
 }
 export interface PatchFile { patches: { name: string; start: number; notes: PatchNotes }[]; abilities: Record<string, string>; items: Record<string, string> }
 
+export interface SeriesNode { a: number; b: number; sa: number; sb: number; best: number; time: number; state: 'done' | 'live' | 'wait'; matches: number[] }
+export interface BracketNode extends SeriesNode { side: 'upper' | 'lower' | 'final'; round: number }
+export interface Stage { title: string; rows: [team: number, wins: number, draws: number, losses: number, mapsWon: number, mapsLost: number][]; nodes: SeriesNode[] }
+export interface Schedule { id: number; start: number; end: number; prize: number; teams: Record<string, string>; stages: Stage[]; brackets: { title: string; nodes: BracketNode[] }[] }
+
 const cache = new Map<string, Promise<unknown>>()
 /** Один файл читается один раз. Промис стабилен, поэтому годится для use(). */
 function once<T>(key: string, make: () => Promise<T>): Promise<T> {
@@ -70,6 +75,8 @@ export const core = () => once<Core>('core', async () => {
 export const pubs = () => load<Pubs>('pubs.json')
 export const immortal = () => once<Immortal | null>('immortal', async () => (await core()).index.immortal ? load<Immortal>('immortal.json') : null)
 export const patchFile = () => load<PatchFile>('patch.json')
+/** В старых сохранённых данных расписания нет. */
+export const schedule = () => once<Schedule[]>('schedule-safe', () => load<Schedule[]>('schedule.json').catch(() => []))
 export const guide = (id: number) => once<HeroGuide | null>('guide' + id, () => load<HeroGuide>(`heroes/${id}.json`).catch(() => null))
 /** Все про-матчи, новые сверху. */
 export const proMatches = () => once<Match[]>('pro', async () => {
