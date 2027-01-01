@@ -1,6 +1,6 @@
 import { activeBundle } from './update'
 
-export interface Hero { id: number; key: string; name: string; attr: string; talents: [number, number][] }
+export interface Hero { id: number; key: string; name: string; attr: string; melee?: boolean; roles?: string[]; talents: [number, number][] }
 export interface Item { id: number; key: string; name: string; cost: number | null }
 export interface League { id: number; name: string; tier: 1 | 2; matches: number }
 export interface Index {

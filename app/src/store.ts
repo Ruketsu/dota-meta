@@ -35,9 +35,9 @@ export const pool = createStore<Member[]>('pool-v1', Array.from({ length: 5 }, (
 export const setMember = (i: number, change: Partial<Member>) => pool.set(pool.get().map((m, k) => (k === i ? { ...m, ...change } : m)))
 
 /** ours — по позициям, 0 — место свободно. */
-export interface Draft { ours: number[]; enemy: number[]; bans: number[]; team: string }
-export const EMPTY_DRAFT: Draft = { ours: [0, 0, 0, 0, 0], enemy: [], bans: [], team: '' }
+export interface Draft { ours: number[]; enemy: number[]; bans: number[]; team: string; first: '' | 'us' | 'them' }
+export const EMPTY_DRAFT: Draft = { ours: [0, 0, 0, 0, 0], enemy: [], bans: [], team: '', first: '' }
 export const draftStore = createStore<Draft>('draft-v1', EMPTY_DRAFT, (raw) => {
   const x = object(raw), ours = Array.isArray(x.ours) ? x.ours : []
-  return { ours: Array.from({ length: 5 }, (_, i) => (Number.isInteger(ours[i]) ? (ours[i] as number) : 0)), enemy: ids(x.enemy).slice(0, 5), bans: ids(x.bans), team: typeof x.team === 'string' ? x.team : '' }
+  return { ours: Array.from({ length: 5 }, (_, i) => (Number.isInteger(ours[i]) ? (ours[i] as number) : 0)), enemy: ids(x.enemy).slice(0, 5), bans: ids(x.bans), team: typeof x.team === 'string' ? x.team : '', first: x.first === 'us' || x.first === 'them' ? x.first : '' }
 })
