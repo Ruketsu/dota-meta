@@ -1,4 +1,7 @@
-import { type BracketNode, type League, type Match, type Schedule, type SeriesNode, type Stage, date, num } from './data'
+import { use } from 'react'
+import { type BracketNode, type League, type Match, type Schedule, type SeriesNode, type Stage, date, num, proMatches, schedule } from './data'
+import { favorites } from './store'
+import { allTeams, teamHref } from './teams'
 import { type Col, Panel, Table } from './ui'
 
 export const span = (s: { start: number; end: number }) => `${date(s.start)} – ${date(s.end, true)}`
@@ -13,6 +16,26 @@ const nodeText = (n: SeriesNode) => {
   if (n.state === 'done') return [best, n.time ? date(n.time) : ''].filter(Boolean).join(', ')
   if (n.state === 'live') return Date.now() / 1000 - n.time < 43200 ? `${best}, идёт` : `${best}, не завершена`
   return n.time ? `${best}, ${when(n.time)}` : `${best}, время не назначено`
+}
+
+/** Название ведёт на разбор команды, если она есть в собранных матчах. */
+function TeamLink({ s, id }: { s: Schedule; id: number }) {
+  const known = allTeams(use(proMatches())).has(String(id))
+  return known ? <a href={teamHref(String(id))} title="Открыть разбор команды">{name(s, id)}</a> : <>{name(s, id)}</>
+}
+
+/** Серии, которые идут сейчас или начнутся до конца завтрашнего дня. Избранные команды сверху. */
+export function Soon() {
+  const plan = use(schedule()), fav = favorites.use().teams
+  const now = Date.now() / 1000, end = new Date(); end.setHours(48, 0, 0, 0)
+  const liked = (n: SeriesNode) => fav.includes(String(n.a)) || fav.includes(String(n.b))
+  const list = plan.flatMap((s) => [...s.stages.flatMap((g) => g.nodes), ...s.brackets.flatMap((b) => b.nodes)]
+    .filter((n) => n.a && n.b && n.time && (n.state === 'live' ? now - n.time < 43200 : n.state === 'wait' && n.time > now - 10800 && n.time < end.getTime() / 1000)).map((n) => ({ s, n })))
+    .sort((x, y) => Number(liked(y.n)) - Number(liked(x.n)) || x.n.time - y.n.time)
+  if (!list.length) return null
+  return <section className="soon" aria-label="Серии сегодня и завтра">{list.slice(0, 12).map(({ s, n }) => <div key={`${s.id}-${n.a}-${n.b}-${n.time}`} className={liked(n) ? 'liked' : ''}>
+    <small className={n.state === 'live' ? 'live' : ''}>{n.state === 'live' ? `Идёт, ${n.sa} : ${n.sb}` : new Date(n.time * 1000).toLocaleString('ru-RU', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}{n.best ? `, Bo${n.best}` : ''}</small>
+    <strong><TeamLink s={s} id={n.a} /></strong><strong><TeamLink s={s} id={n.b} /></strong></div>)}</section>
 }
 
 export function Calendar({ leagues, plan, matches }: { leagues: League[]; plan: Schedule[]; matches: Match[] }) {
@@ -35,7 +58,7 @@ export function Calendar({ leagues, plan, matches }: { leagues: League[]; plan: 
     </Panel>
     <Panel title="Ближайшие серии">
       <div className="wrap"><Table rows={soon} limit={20} rowKey={(r) => `${r.l.id}-${r.n.a}-${r.n.b}-${r.n.time}`} empty="Организаторы пока не внесли пары следующих матчей" cols={[
-        { title: 'Серия', left: true, cell: (r) => <strong>{name(r.s, r.n.a)} – {name(r.s, r.n.b)}</strong> },
+        { title: 'Серия', left: true, cell: (r) => <strong><TeamLink s={r.s} id={r.n.a} /> – <TeamLink s={r.s} id={r.n.b} /></strong> },
         { title: 'Счёт', cell: (r) => (r.n.sa + r.n.sb ? `${r.n.sa} : ${r.n.sb}` : '–') },
         { title: 'Когда', left: true, cell: (r) => nodeText(r.n) },
         { title: 'Турнир', left: true, cell: (r) => <a href={`#/tournaments/${r.l.id}`}>{r.l.name}</a> },

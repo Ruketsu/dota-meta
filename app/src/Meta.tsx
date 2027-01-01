@@ -1,5 +1,9 @@
 import { use, useState } from 'react'
-import { type Core, type Match, POS, core, date, immortal, num, pct, plural, proMatches, pubs, teamName, toSeries } from './data'
+import { type Core, type Match, POS, core, date, immortal, num, pct, plural, proMatches, pubs, teamName, toSeries, trend } from './data'
+import { GamesView } from './Games'
+import { type Change, weekChange } from './plays'
+import { Soon } from './Schedule'
+import { Movers } from './Trends'
 import { seriesMark } from './marks'
 import { favorites } from './store'
 import { Bar, Choice, type Col, HeroLink, Panel, Star, Table } from './ui'
@@ -9,20 +13,22 @@ interface Row { id: number; games: number; wins: number; main: number }
 
 export function MetaPage() {
   const c = use(core())
-  const [tab, setTab] = useState<'pub' | 'pro'>('pub')
+  const [tab, setTab] = useState<'pub' | 'pro' | 'games'>('pub')
   const [pos, setPos] = useState(0)
   return <main>
     <div className="row between">
       <div className="row lead"><h1>Мета {c.index.patch.name}</h1>
-        <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Immortal'], ['pro', 'Про-матчи']]} /></div>
+        <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Immortal'], ['pro', 'Про-матчи'], ['games', 'Игры']]} /></div>
       <Choice label="Позиция" value={pos} onChange={setPos} options={POSITIONS} />
     </div>
-    {tab === 'pub' ? <PubMeta c={c} pos={pos} /> : <ProTab c={c} pos={pos} />}
+    <Soon />
+    {tab === 'games' ? <GamesView c={c} pos={pos} /> : tab === 'pub' ? <PubMeta c={c} pos={pos} /> : <ProTab c={c} pos={pos} />}
   </main>
 }
 
 function PubMeta({ c, pos }: { c: Core; pos: number }) {
-  const im = use(immortal()), pub = use(pubs())
+  const im = use(immortal()), pub = use(pubs()), days = use(trend())
+  const change = days ? weekChange(days) : new Map<number, Change>()
   const [rare, setRare] = useState(false), [liked, setLiked] = useState(false)
   const fav = favorites.use().heroes, onlyFav = liked && fav.length > 0
   if (!im) return <p className="empty">Данных Immortal по этому патчу пока нет. Они появляются через сутки после выхода патча.</p>
@@ -38,7 +44,8 @@ function PubMeta({ c, pos }: { c: Core; pos: number }) {
     { title: 'Герой', left: true, cell: (r) => <HeroLink hero={c.heroes.get(r.id)} />, sort: (r) => c.heroes.get(r.id)?.name ?? '' },
     { title: 'Винрейт', cell: (r) => <Bar value={r.wins / r.games} text={pct(r.wins / r.games)} />, sort: (r) => r.wins / r.games },
     { title: 'Пикрейт', hint: 'Доля матчей, где героя взяли', cell: (r) => pct(r.games / im.matches), sort: (r) => r.games },
-    { title: 'Матчи', wide: true, cell: (r) => num(r.games), sort: (r) => r.games },
+    ...(pos || !change.size ? [] : [{ title: 'За неделю', hint: 'Как изменился винрейт, процентные пункты. Серым — в пределах случайного', wide: true, cell: (r: Row) => { const x = change.get(r.id); return x ? <span className={!x.sure ? 'mut' : x.diff > 0 ? 'live' : 'warn'}>{(x.diff > 0 ? '+' : '−') + Math.abs(100 * x.diff).toFixed(1).replace('.', ',')}</span> : '–' }, sort: (r: Row) => change.get(r.id)?.diff ?? 0 }]),
+    ...(!pos && change.size ? [] : [{ title: 'Матчи', wide: true, cell: (r: Row) => num(r.games), sort: (r: Row) => r.games }]),
     ...(pos ? [] : [{ title: 'Чаще всего', cell: (r: Row) => POS[r.main], sort: (r: Row) => -r.main }]),
   ]
   const wr = new Map(pub.heroes.map(([id, p, w]) => [id, w / p]))
@@ -61,6 +68,7 @@ function PubMeta({ c, pos }: { c: Core; pos: number }) {
       <Table cols={cols} rows={shown} rowKey={(r) => r.id} sort={1} limit={25} />
     </Panel>
     <div className="stack">
+      {!pos && <Movers c={c} />}
       <Panel title="Сильные связки" note={`Divine 5 и выше, весь патч ${pub.patch}, ${num(pub.matches)} матчей. От позиции не зависит. Источник: OpenDota`}>
         <Table cols={pairCols('Вместе с')} rows={best} rowKey={(r) => `${r.a}-${r.b}`} />
       </Panel>

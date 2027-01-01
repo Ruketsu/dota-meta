@@ -1,6 +1,8 @@
 import { use, useState } from 'react'
 import { type Core, type Hero, POS, clock, core, date, dec, guide, immortal, num, pct, plural, proMatches, pubs, teamName } from './data'
 import { matcher } from './find'
+import { GamesView } from './Games'
+import { HeroTrend } from './Trends'
 import { favorites, toggleHero } from './store'
 import { AbilityIcon, Choice, type Col, FavStar, HeroIcon, HeroLink, ItemIcon, Panel, Table } from './ui'
 
@@ -32,7 +34,7 @@ export function HeroesPage({ id }: { id: number | undefined }) {
 function HeroView({ c, hero }: { c: Core; hero: Hero }) {
   const fav = favorites.use().heroes
   const im = use(immortal()), g = use(guide(hero.id)), pro = use(proMatches())
-  const [tab, setTab] = useState<'pub' | 'pro'>('pub')
+  const [tab, setTab] = useState<'pub' | 'pro' | 'games'>('pub')
   const mine = (im?.heroes ?? []).filter((r) => r[0] === hero.id)
   const total = mine.reduce((s, r) => s + r[2], 0), wins = mine.reduce((s, r) => s + r[3], 0)
   const options = Object.keys(g?.positions ?? {}).map(Number).sort((a, b) => (mine.find((r) => r[1] === b)?.[2] ?? 0) - (mine.find((r) => r[1] === a)?.[2] ?? 0))
@@ -40,21 +42,25 @@ function HeroView({ c, hero }: { c: Core; hero: Hero }) {
   const own = mine.find((r) => r[1] === pos)
   const picks = pro.flatMap((m) => m.players.filter((p) => p.hero === hero.id).map((p) => ({ m, p })))
   const proPos = [1, 2, 3, 4, 5].filter((n) => picks.some((x) => x.p.pos === n))
-  const [pp, setPp] = useState(0)
+  const [pp, setPp] = useState(0), [gp, setGp] = useState(0)
   return <div className="stack view">
     <a className="up back" href="#/heroes">‹ Все герои</a>
     <div className="row">
       <HeroIcon hero={hero} big />
       <div style={{ flex: '1 1 200px' }}><div className="cell"><h1>{hero.name}</h1><FavStar on={fav.includes(hero.id)} name={hero.name} toggle={() => toggleHero(hero.id)} /></div>
         <div className="mut">Immortal: винрейт {pct(wins / total)}, пикрейт {pct(total / (im?.matches ?? NaN))}. Про-сцена: {plural(picks.length, 'пик', 'пика', 'пиков')}, побед {pct(picks.filter((x) => x.p.radiant === x.m.radiantWin).length / picks.length, 0)}</div></div>
-      <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Паблики'], ['pro', 'Про-матчи']]} />
+      <Choice label="Источник" value={tab} onChange={setTab} options={[['pub', 'Паблики'], ['pro', 'Про-матчи'], ['games', 'Игры']]} />
     </div>
-    {tab === 'pub' ? <>
+    {tab === 'games' ? <>
+      <Choice label="Позиция" value={gp} onChange={setGp} options={POS.map((t, i) => [i, t])} />
+      <GamesView c={c} hero={hero.id} pos={gp} />
+    </> : tab === 'pub' ? <>
       {options.length > 0 && <div className="row">
         <Choice label="Позиция" value={pos} onChange={setPos} options={options.map((p) => [p, `${POS[p]} ${pct((mine.find((r) => r[1] === p)?.[2] ?? 0) / total, 0)}`])} />
         {own && <span className="mut">Immortal на этой позиции: винрейт {pct(own[3] / own[2])}, {plural(own[2], 'матч', 'матча', 'матчей')}</span>}
       </div>}
       {g?.positions[pos] ? <Guide c={c} hero={hero} d={g.positions[pos]!} week={g.week} /> : <p className="empty">Для разбора мало матчей</p>}
+      <HeroTrend id={hero.id} />
       <Matchups c={c} hero={hero} />
     </> : <>
       <Choice label="Позиция" value={pp} onChange={setPp} options={[[0, `Все позиции ${picks.length}`], ...proPos.map((n) => [n, `${POS[n]} ${picks.filter((x) => x.p.pos === n).length}`] as [number, string])]} />

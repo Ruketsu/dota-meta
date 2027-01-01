@@ -3,7 +3,7 @@ import { open, save } from '@tauri-apps/plugin-dialog'
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { use, useState } from 'react'
 import { core } from './data'
-import { type Release, appVersion, findRelease, installRelease } from './release'
+import { type Release, appVersion, findRelease, installRelease, useRelease } from './release'
 import { mergeMarks, parseMarks, useMarks } from './marks'
 import { favorites, pool } from './store'
 import { Panel } from './ui'
@@ -19,7 +19,9 @@ export function SettingsPage() {
   const [app, setApp] = useState<{ release: Release | null } | { error: string } | null>(null)
   const [data, setData] = useState<UpdateState | null>(null)
   const [step, setStep] = useState<{ percent: number } | { done: true } | { error: string } | null>(null)
-  const release = app && 'release' in app ? app.release : null
+  // Версию могла найти тихая проверка при запуске: тогда показываем её сразу.
+  const early = useRelease(), shown = app ?? (early ? { release: early } : null)
+  const release = shown && 'release' in shown ? shown.release : null
   const loading = !!step && 'percent' in step
 
   const check = async () => {
@@ -42,8 +44,8 @@ export function SettingsPage() {
           <div><div>Версия {current}</div><div className="mut">Данные от {new Date(index.updatedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div></div>
           <button type="button" className="btn" onClick={check} disabled={busy || loading}>{busy ? 'Проверяю…' : 'Проверить обновления'}</button>
         </div>
-        {!busy && app && <div role="status" className="row between">
-          <span>{'error' in app ? app.error : release ? <strong>Вышла версия {release.version}</strong> : 'У вас последняя версия приложения'}</span>
+        {!busy && shown && <div role="status" className="row between">
+          <span>{'error' in shown ? shown.error : release ? <strong>Вышла версия {release.version}</strong> : 'У вас последняя версия приложения'}</span>
           {release && isTauri() && release.file && !(step && 'done' in step) && <button type="button" className="btn main" disabled={loading} onClick={() => install(release.file!)}>{loading ? `Скачиваю ${step.percent}%` : 'Обновить приложение'}</button>}
         </div>}
         {step && 'done' in step && <div role="status">Установка запущена. {window.AndroidUpdate ? 'Подтвердите её в окне Android. Если телефон запретит, разрешите приложению установку и нажмите «Обновить приложение» ещё раз.' : 'Приложение закроется и откроется снова.'}</div>}

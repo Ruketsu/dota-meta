@@ -46,6 +46,15 @@ export interface BracketNode extends SeriesNode { side: 'upper' | 'lower' | 'fin
 export interface Stage { title: string; rows: [team: number, wins: number, draws: number, losses: number, mapsWon: number, mapsLost: number][]; nodes: SeriesNode[] }
 export interface Schedule { id: number; start: number; end: number; prize: number; teams: Record<string, string>; stages: Stage[]; brackets: { title: string; nodes: BracketNode[] }[] }
 
+/** Игра одного героя в паблике высокого рейтинга. top — место в таблице лидеров. */
+export interface Game {
+  id: number; start: number; time: number; hero: number; pos: number; win: boolean; name: string | null; top: number | null
+  kda: [number, number, number]; net: number; begin: number[]; buys: [item: number, second: number][]; items: number[]; neutral: number | null
+  skills: number[]; allies: number[]; enemies: number[]
+}
+/** Immortal по дням, все позиции вместе. В списке героя на каждый день [игры, победы]. */
+export interface Trend { days: number[]; matches: number[]; heroes: Record<string, [number, number][]> }
+
 const cache = new Map<string, Promise<unknown>>()
 /** Один файл читается один раз. Промис стабилен, поэтому годится для use(). */
 function once<T>(key: string, make: () => Promise<T>): Promise<T> {
@@ -77,6 +86,8 @@ export const immortal = () => once<Immortal | null>('immortal', async () => (awa
 export const patchFile = () => load<PatchFile>('patch.json')
 /** В старых сохранённых данных расписания нет. */
 export const schedule = () => once<Schedule[]>('schedule-safe', () => load<Schedule[]>('schedule.json').catch(() => []))
+export const games = () => once<Game[]>('games-safe', () => load<Game[]>('games.json').catch(() => []))
+export const trend = () => once<Trend | null>('trend-safe', () => load<Trend>('trend.json').catch(() => null))
 export const guide = (id: number) => once<HeroGuide | null>('guide' + id, () => load<HeroGuide>(`heroes/${id}.json`).catch(() => null))
 /** Все про-матчи, новые сверху. */
 export const proMatches = () => once<Match[]>('pro', async () => {

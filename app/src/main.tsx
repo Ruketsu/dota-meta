@@ -12,6 +12,7 @@ import { MatchPage } from './MatchPage'
 import { MetaPage } from './Meta'
 import { PatchPage } from './Patch'
 import { PrepPage } from './Prep'
+import { useRelease, watchRelease } from './release'
 import { go, useRoute } from './router'
 import { SearchPage } from './Search'
 import { type UpdateState, checkUpdate } from './update'
@@ -52,6 +53,8 @@ function Updated() {
 function App() {
   const [page = 'meta', a, b] = useRoute()
   const id = a ? Number(a) : undefined
+  const release = useRelease()
+  useEffect(watchRelease, [])
   const section = page === 'match' ? 'tournaments' : page
   useEffect(() => { scrollTo(0, 0) }, [page, a, page === 'prep' ? b : ''])
   useEffect(() => {
@@ -64,7 +67,7 @@ function App() {
       <nav aria-label="Разделы">{NAV.map(([k, t]) => <a key={k} href={`#/${k}`} aria-current={k === section ? 'page' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d={ICONS[k]} /></svg>{t}</a>)}</nav>
       <Guard><Suspense><Updated /></Suspense></Guard>
       <div className="tools"><a className="gear" href="#/search" aria-label="Поиск" title="Поиск (Ctrl+K)" aria-current={page === 'search' ? 'page' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L20 20" /></svg></a>
-      <a className="gear" href="#/settings" aria-label="Настройки" title="Настройки" aria-current={page === 'settings' ? 'page' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 14.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z" /></svg></a></div></header>
+      <a className="gear" href="#/settings" aria-label={release ? `Настройки, вышла версия ${release.version}` : 'Настройки'} title={release ? `Вышла версия ${release.version}` : 'Настройки'} aria-current={page === 'settings' ? 'page' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM8 14.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z" /></svg>{release && <i />}</a></div></header>
     <Guard key={`${page}/${a ?? ''}`}><Suspense fallback={<main className="mut">Загружаю данные…</main>}>
       {page === 'heroes' ? <HeroesPage id={id} /> : page === 'patch' ? <PatchPage /> : page === 'tournaments' ? <TournamentsPage id={id} tab={b} />
         : page === 'match' ? <MatchPage id={id ?? 0} /> : page === 'prep' ? <PrepPage tab={a} id={b} /> : page === 'search' ? <SearchPage /> : page === 'marked' ? <MarkedPage /> : page === 'settings' ? <SettingsPage /> : <MetaPage />}
