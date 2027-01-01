@@ -2,11 +2,14 @@ name: Сбор данных
 
 on:
   schedule:
-    - cron: '17 1,7,13,19 * * *'
+    # GitHub пропускает часть запусков, поэтому просим чаще, чем нужно, и не в начале часа, когда очередь длиннее.
+    - cron: '23 */2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+  # Предлагать новые турниры задачами.
+  issues: write
 
 concurrency:
   group: collect
@@ -34,6 +37,7 @@ jobs:
         run: node collector/src/main.ts
         env:
           STRATZ_TOKEN: ${{ secrets.STRATZ_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Сверить
         run: node collector/src/verify.ts
       # Один коммит вместо истории, иначе репозиторий растёт на несколько мегабайт в день.

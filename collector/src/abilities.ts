@@ -12,6 +12,7 @@ export async function collectAbilities(keys: Record<string, string>, info: Recor
     const d = (await readJson<any>(dataPath('pro/' + f)))!
     for (const m of d.matches) for (const p of m.players) for (const id of p.skills) used.add(id)
   }
+  for (const g of (await readJson<{ skills: number[] }[]>(dataPath('games.json'))) ?? []) for (const id of g.skills) used.add(id)
   for (const h of (await readJson<any[]>(dataPath('heroes.json')))!) for (const [id] of h.talents) used.add(id)
   await writeJson(dataPath('abilities.json'), Object.fromEntries([...used].sort((a, b) => a - b).map((id) => {
     const key = keys[id] ?? ''

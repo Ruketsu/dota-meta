@@ -1,10 +1,11 @@
-import leagues from '../leagues.json' with { type: 'json' }
 import { SCHEMA, writeBundle } from './bundle.ts'
 import { dataPath, writeJson } from './io.ts'
 import { get } from './opendota.ts'
 import { collectAbilities } from './abilities.ts'
+import { collectGames } from './games.ts'
+import { allLeagues } from './leagues.ts'
 import { collectPatch } from './patch.ts'
-import { collectPro, type League } from './pro.ts'
+import { collectPro } from './pro.ts'
 import { collectPubs } from './pubs.ts'
 import { collectSchedule } from './schedule.ts'
 import { collectStratz } from './stratz.ts'
@@ -25,10 +26,11 @@ await writeJson(dataPath('heroes.json'), heroes.map((h) => ({
 })))
 await writeJson(dataPath('items.json'), Object.fromEntries(Object.entries(items).map(([k, i]) => [k, { id: i.id, name: i.dname ?? k, cost: i.cost }])))
 
-const summary = await collectPro(leagues as League[], base, items)
+const leagues = await allLeagues()
+const summary = await collectPro(leagues, base, items)
 console.log('Про-матчи:', summary.map((l) => `${l.name} ${l.matches}`).join(', '))
 // Лимиты у источников раздельные, поэтому собираем одновременно.
-const [matches, immortal] = await Promise.all([collectPubs(current), collectStratz(current, items), collectSchedule(leagues)])
+const [matches, immortal] = await Promise.all([collectPubs(current), collectStratz(current, items), collectSchedule(leagues), collectGames(current, items)])
 console.log(`Паблики: ${matches} матчей`)
 await collectAbilities(abilityIds, await get('/constants/abilities'))
 const index = { schema: SCHEMA, updatedAt: new Date().toISOString(), patch: current, base, pubMatches: matches, immortal, leagues: summary }

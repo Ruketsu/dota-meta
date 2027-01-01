@@ -12,7 +12,8 @@ const POSITIONS = [1, 2, 3, 4, 5] as const
 const BRACKET = 'bracketBasicIds: [DIVINE_IMMORTAL]'
 
 let nextStart = 0
-async function ask<T>(fields: string): Promise<T> {
+export async function graphql<T>(query: string): Promise<T> {
+  if (!process.env.STRATZ_TOKEN?.trim()) throw new Error('Не задан STRATZ_TOKEN')
   const token = process.env.STRATZ_TOKEN?.trim()
   for (let attempt = 1; ; attempt++) {
     const at = Math.max(Date.now(), nextStart)
@@ -21,17 +22,19 @@ async function ask<T>(fields: string): Promise<T> {
     const res = await fetch('https://api.stratz.com/graphql', {
       method: 'POST', signal: AbortSignal.timeout(60_000),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'user-agent': 'STRATZ_API' },
-      body: JSON.stringify({ query: `{ heroStats { ${fields} } }` }),
+      body: JSON.stringify({ query }),
     })
     if (res.ok) {
-      const body = (await res.json()) as { data?: { heroStats?: T }; errors?: { message: string }[] }
-      if (body.errors?.length || !body.data?.heroStats) throw new Error('STRATZ: ' + (body.errors?.[0]?.message ?? 'пустой ответ'))
-      return body.data.heroStats
+      const body = (await res.json()) as { data?: T; errors?: { message: string }[] }
+      if (body.errors?.length || !body.data) throw new Error('STRATZ: ' + (body.errors?.[0]?.message ?? 'пустой ответ'))
+      return body.data
     }
     if (attempt >= 4 || (res.status !== 429 && res.status < 500)) throw new Error(`STRATZ ${res.status}`)
     await sleep(res.status === 429 ? 20_000 : 2_000 * attempt)
   }
 }
+
+const ask = async <T,>(fields: string) => (await graphql<{ heroStats: T }>(`{ heroStats { ${fields} } }`)).heroStats
 
 interface Summary { patch: string; from: number; to: number; days: number; matches: number; heroes: [number, number, number, number][] }
 interface DayRow { day: number; heroId: number; matchCount: number; winCount: number }
@@ -58,6 +61,12 @@ async function collectDays(patch: Patch): Promise<Summary | null> {
   }
   const heroes = [...sum.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const stamps = Object.keys(days).map(Number).sort((a, b) => a - b)
+  // Для графиков: по каждому дню число матчей и [игры, победы] героя на всех позициях.
+  const byDay = stamps.map((d) => { const m = new Map<number, [number, number]>(); for (const l of Object.values(days[d]!)) for (const [h, p, w] of l) { const s = m.get(h) ?? [0, 0]; m.set(h, [s[0] + p, s[1] + w]) } return m })
+  await writeJson(dataPath('trend.json'), {
+    days: stamps, matches: byDay.map((m) => Math.round([...m.values()].reduce((s, x) => s + x[0], 0) / 10)),
+    heroes: Object.fromEntries([...new Set(byDay.flatMap((m) => [...m.keys()]))].sort((a, b) => a - b).map((h) => [h, byDay.map((m) => m.get(h) ?? [0, 0])])),
+  })
   // В первые сутки патча целых дней ещё нет.
   if (!stamps.length) return null
   const result: Summary = {

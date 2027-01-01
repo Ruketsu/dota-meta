@@ -1,3 +1,4 @@
+import type { Game } from './games.ts'
 import type { Schedule } from './schedule.ts'
 import { dataPath, readJson } from './io.ts'
 
@@ -39,6 +40,16 @@ if (imm) {
   check(filled > 0 && empty.length <= filled * 0.1, `разборов герой+позиция: ${filled}, пустых: ${empty.join(', ') || 'нет'}`)
   console.log('Недели разборов:', [...weeks].join())
 }
+
+const games = (await readJson<Game[]>(dataPath('games.json'))) ?? []
+if (games.length) {
+  check(new Set(games.map((g) => `${g.id}-${g.hero}`)).size === games.length, `игр с билдами ${games.length}, не повторяются`)
+  check(games.every((g) => name.has(g.hero) && g.pos >= 1 && g.pos <= 5 && g.allies.length === 4 && g.enemies.length === 5), 'у каждой игры есть герой, позиция и составы')
+  check(games.filter((g) => g.buys.length && g.skills.length).length > games.length * 0.97, 'покупки и прокачка есть почти везде')
+  check(games.every((g) => g.start >= index.patch.start && g.buys.every((b, i, l) => !i || b[1] >= l[i - 1]![1])), 'игры текущего патча, покупки по порядку')
+}
+const trend = await readJson<any>(dataPath('trend.json'))
+if (imm && trend) check(trend.days.length === imm.days && Math.abs(trend.matches.reduce((s: number, x: number) => s + x, 0) - imm.matches) <= imm.days, 'дни для графиков сходятся с Immortal')
 
 const bundle = (await readJson<any>(dataPath('app/bundle.json')))!
 const short = (await readJson<any>(dataPath('app/index.json')))!
